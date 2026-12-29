@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>회의실 예약 전쟁 — 제약 충족 스케줄링 퍼즐</title>
+<meta name="description" content="빔프로젝터·방음·임원 회피·시간 조건을 모두 맞춰 회의실 네 곳에 회의를 배치하는 한국 오피스 퍼즐 게임.">
+<meta name="theme-color" content="#FBF5EA">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23F0603C'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle'%3E📅%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#FBF5EA;
+    --bg2:#F4EADB;
+    --surface:#FFFDF8;
+    --surface2:#FDF7EC;
+    --ink:#2A2118;
+    --ink2:#4A3D30;
+    --muted:#84735F;
+    --hair:#EEE2CF;
+    --accent:#F0603C;
+    --accent-deep:#D44A27;
+    --accent-soft:#FFE7DE;
+    --green:#2F8F62;
+    --green-soft:#DFF2E6;
+    --amber:#C9851A;
+    --amber-soft:#FCEFD2;
+    --red:#CE4534;
+    --red-soft:#FBE3DE;
+    --shadow:0 10px 30px rgba(74,52,24,.08), 0 2px 6px rgba(74,52,24,.05);
+    --r:24px;
+    --font:"Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", "Segoe UI", sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:var(--font);
+    color:var(--ink);
+    background:
+      radial-gradient(1200px 600px at 85% -10%, #FFE9D6 0%, rgba(255,233,214,0) 60%),
+      radial-gradient(900px 500px at -10% 110%, #EAF3E4 0%, rgba(234,243,228,0) 60%),
+      var(--bg);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+    word-break:keep-all;
+  }
+  button{font-family:inherit;cursor:pointer}
+  .app{max-width:1360px;margin:0 auto;padding:28px 32px 40px}
+
+  /* ── header ── */
+  .top{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:18px}
+  .kicker{display:inline-block;font-size:14px;font-weight:700;letter-spacing:.02em;color:var(--accent-deep);background:var(--accent-soft);padding:6px 14px;border-radius:999px;margin-bottom:10px}
+  h1{font-size:44px;line-height:1.1;margin:0 0 8px;font-weight:800;letter-spacing:-.03em}
+  .lede{margin:0;font-size:17px;color:var(--muted);font-weight:500}
+  .hud{display:flex;gap:10px;flex:0 0 auto}
+  .hud-item{background:var(--surface);border-radius:18px;padding:10px 18px;min-width:92px;text-align:center;box-shadow:var(--shadow)}
+  .hud-label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:2px}
+  .hud-item strong{font-size:22px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+
+  /* ── stage bar ── */
+  .stagebar{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+  .stage-pill{display:flex;align-items:center;gap:8px;background:var(--surface);border:none;border-radius:999px;padding:9px 16px;font-size:15px;font-weight:700;color:var(--ink2);box-shadow:0 2px 8px rgba(74,52,24,.05);transition:transform .12s ease, background .15s}
+  .stage-pill:hover{transform:translateY(-1px)}
+  .stage-pill .num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--bg2);font-size:13px;font-weight:800}
+  .stage-pill .st{font-size:12px;letter-spacing:.02em;color:var(--amber)}
+  .stage-pill .st.none{color:#D5C7B4}
+  .stage-pill.current{background:var(--ink);color:#FFF8EE}
+  .stage-pill.current .num{background:rgba(255,255,255,.18)}
+  .stage-pill.current .st.none{color:rgba(255,255,255,.35)}
+
+  /* ── layout ── */
+  .game{display:grid;grid-template-columns:360px minmax(0,1fr);gap:24px;align-items:start}
+  .panel{background:var(--surface);border-radius:28px;box-shadow:var(--shadow);padding:24px}
+  .panel-head h2{margin:0 0 4px;font-size:24px;font-weight:800;letter-spacing:-.02em}
+  .panel-head p{margin:0 0 16px;font-size:15px;color:var(--muted);font-weight:500}
+
+  /* ── meeting cards ── */
+  .cards{display:flex;flex-direction:column;gap:10px}
+  .card{
+    position:relative;display:flex;align-items:flex-start;gap:12px;text-align:left;width:100%;
+    background:var(--surface2);border:none;border-radius:18px;padding:14px 14px 13px;
+    color:var(--ink);transition:transform .12s ease, background .15s, box-shadow .15s;
+  }
+  .card:hover{transform:translateY(-1px);background:#FFF3E2}
+  .card .emoji{font-size:26px;line-height:1;flex:0 0 auto;margin-top:2px}
+  .card .body{flex:1;min-width:0}
+  .card .title{display:block;font-size:17px;font-weight:800;letter-spacing:-.01em}
+  .card .who{display:block;font-size:13px;color:var(--muted);font-weight:500;margin-top:1px}
+  .card .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+  .chip{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#F2E7D5;color:var(--ink2);white-space:nowrap}
+  .chip.need{background:#E8EEFB;color:#35518F}
+  .chip.avoid{background:var(--amber-soft);color:#8E5B06}
+  .chip.time{background:#EFE4F7;color:#643C8C}
+  .chip.same{background:var(--red-soft);color:#9A2E20}
+  .card .state{position:absolute;right:12px;top:12px;font-size:13px;font-weight:800}
+  .card.selected{background:#FFE3D5;box-shadow:0 0 0 3px var(--accent) inset, 0 8px 20px rgba(240,96,60,.22)}
+  .card.placed{opacity:.92}
+  .card.placed .title{color:var(--ink2)}
+  .card.ok .state{color:var(--green)}
+  .card.bad .state{color:var(--red)}
+  .card.bad{background:var(--red-soft)}
+  .card.ok{background:var(--green-soft)}
+  .card.ok:hover,.card.bad:hover{filter:brightness(.985)}
+
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  .btn{border:none;border-radius:16px;padding:13px 14px;font-size:15.5px;font-weight:800;transition:transform .12s ease, filter .15s}
+  .btn:active{transform:scale(.97)}
+  .btn-soft{background:var(--bg2);color:var(--ink)}
+  .btn-soft:hover{filter:brightness(.97)}
+  .btn-soft .cost{font-size:12px;font-weight:700;color:var(--muted);margin-left:2px}
+  .btn-primary{background:var(--accent);color:#fff;box-shadow:0 8px 20px rgba(240,96,60,.32)}
+  .btn-primary:hover{filter:brightness(.96)}
+  .btn-ghost{background:transparent;color:var(--ink2);box-shadow:0 0 0 2px var(--hair) inset}
+  .tip{margin:14px 2px 0;font-size:13.5px;line-height:1.55;color:var(--muted);font-weight:500}
+
+  /* ── board ── */
+  .boardwrap{position:relative;min-width:0}
+  .board{display:grid;grid-template-columns:148px repeat(4,minmax(0,1fr));gap:8px}
+  .corner{display:flex;align-items:flex-end;padding:0 4px 8px;font-size:12.5px;font-weight:700;color:var(--muted)}
+  .timehead{text-align:center;padding:6px 0 8px;border-radius:14px;background:var(--bg2);margin-bottom:0}
+  .timehead strong{display:block;font-size:19px;font-weight:800;letter-spacing:-.01em}
+  .timehead span{font-size:11.5px;font-weight:700;color:var(--muted)}
+  .roomintro{display:flex;flex-direction:column;justify-content:center;gap:5px;padding:10px 10px;border-radius:18px;background:var(--surface2)}
+  .roomintro.alarm{background:var(--amber-soft)}
+  .roomintro .rname{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:800;letter-spacing:-.01em}
+  .roomintro .rname .ico{font-size:18px}
+  .roomintro .rsub{font-size:11.5px;color:var(--muted);font-weight:600}
+  .feats{display:flex;flex-wrap:wrap;gap:4px}
+  .feat{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#ECE1CE;color:var(--ink2)}
+  .feat.off{background:transparent;color:#B4A48F;padding:2px 0}
+  .feat.warn{background:#F4B63F;color:#4A3000}
+  .feat.no{background:#EADFD0;color:#A59480;text-decoration:line-through}
+
+  .cell{position:relative;min-height:86px;border-radius:18px;border:none;background:var(--bg2);padding:6px;display:flex;align-items:stretch;justify-content:stretch;transition:background .15s, transform .12s}
+  .cell .empty{flex:1;display:grid;place-items:center;border-radius:12px;border:2px dashed #DCCCB4;color:#BCAB95;font-size:13px;font-weight:700}
+  .cell.tappable{background:#FFE9DC}
+  .cell.tappable:hover{background:#FFDCC9;transform:translateY(-1px)}
+  .cell.tappable .empty{border-color:var(--accent);color:var(--accent-deep)}
+  .cell.hint{animation:hintpulse 1.1s ease-in-out infinite}
+  @keyframes hintpulse{0%,100%{box-shadow:0 0 0 0 rgba(240,96,60,.0)}50%{box-shadow:0 0 0 5px rgba(240,96,60,.45)}}
+  .cell.hint .empty{background:#FFE3D5;border-color:var(--accent);color:var(--accent-deep)}
+  .meet{flex:1;display:flex;flex-direction:column;justify-content:center;gap:2px;border-radius:12px;padding:8px 9px;text-align:left;border:none;width:100%;font-family:inherit;transition:transform .12s ease}
+  .meet .mtop{display:flex;align-items:center;gap:5px;min-width:0}
+  .meet .me{font-size:17px;line-height:1}
+  .meet .mname{font-size:13.5px;font-weight:800;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .meet .mstate{font-size:11.5px;font-weight:700;line-height:1.3}
+  .meet.ok{background:var(--green-soft);color:#1E5E40}
+  .meet.ok .mstate{color:var(--green)}
+  .meet.bad{background:var(--red-soft);color:#8B271A}
+  .meet.bad .mstate{color:var(--red)}
+  .meet.sel{box-shadow:0 0 0 3px var(--accent) inset}
+  .meet:hover{transform:scale(1.015)}
+  .meet.pop{animation:pop .28s ease}
+  @keyframes pop{0%{transform:scale(.86)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
+  .meet.shake{animation:shake .3s ease}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}50%{transform:translateX(4px)}75%{transform:translateX(-3px)}}
+
+  .toast{margin-top:14px;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:14.5px;font-weight:700;color:var(--ink2);background:var(--surface2);border-radius:16px;padding:10px 14px;transition:background .2s, color .2s}
+  .toast.good{background:var(--green-soft);color:#1E5E40}
+  .toast.warn{background:var(--amber-soft);color:#7C4E05}
+  .toast.bad{background:var(--red-soft);color:#8B271A}
+  .toast:empty{visibility:hidden}
+
+  /* ── overlay ── */
+  .overlay{position:fixed;inset:0;background:rgba(42,33,24,.45);backdrop-filter:blur(3px);display:grid;place-items:center;padding:20px;z-index:50}
+  .overlay[hidden]{display:none}
+  .modal{width:min(480px,100%);background:var(--surface);border-radius:32px;padding:34px 30px 28px;text-align:center;box-shadow:0 30px 70px rgba(42,33,24,.28);animation:rise .28s cubic-bezier(.2,.9,.3,1.2)}
+  @keyframes rise{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:none}}
+  .modal .badge{display:inline-block;font-size:14px;font-weight:800;color:var(--accent-deep);background:var(--accent-soft);padding:6px 16px;border-radius:999px;margin-bottom:14px}
+  .modal h2{margin:0 0 6px;font-size:32px;font-weight:800;letter-spacing:-.03em}
+  .modal .sub{margin:0 0 10px;color:var(--muted);font-size:15px;font-weight:600}
+  .stars{font-size:46px;letter-spacing:6px;line-height:1.1;margin:6px 0 12px;color:#E4D6C0}
+  .stars .on{color:#F5B324}
+  .stats{display:flex;justify-content:center;gap:10px;margin-bottom:18px}
+  .stat{background:var(--surface2);border-radius:18px;padding:12px 18px;min-width:96px}
+  .stat span{display:block;font-size:12px;font-weight:700;color:var(--muted)}
+  .stat strong{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+  .modal .row{display:flex;flex-direction:column;gap:10px}
+  .oneline{font-size:13.5px;color:var(--ink2);background:var(--surface2);border-radius:14px;padding:11px 12px;font-weight:600;line-height:1.45;word-break:break-all}
+
+  /* ── responsive ── */
+  @media (max-width:1080px){
+    .game{grid-template-columns:1fr}
+    .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+    .board{grid-template-columns:120px repeat(4,minmax(0,1fr))}
+  }
+  @media (max-width:640px){
+    .app{padding:18px 14px 30px}
+    .top{flex-direction:column;align-items:stretch;gap:14px;margin-bottom:14px}
+    h1{font-size:34px}
+    .lede{font-size:15px}
+    .hud{gap:8px}
+    .hud-item{flex:1;min-width:0;padding:8px 6px;border-radius:16px}
+    .hud-item strong{font-size:19px}
+    .stagebar{gap:6px;margin-bottom:14px}
+    .stage-pill{padding:7px 11px;font-size:13.5px;gap:5px}
+    .stage-pill .num{width:21px;height:21px;font-size:12px}
+    .panel{padding:16px;border-radius:24px}
+    .panel-head h2{font-size:21px}
+    .cards{grid-template-columns:1fr 1fr;gap:8px}
+    .card{padding:11px 10px 10px;gap:8px;border-radius:16px}
+    .card .emoji{font-size:21px}
+    .card .title{font-size:15px}
+    .card .who{font-size:11.5px}
+    .card .chips{gap:4px;margin-top:6px}
+    .chip{font-size:11px;padding:2px 7px}
+    .card .state{position:static;margin-left:auto;font-size:12px}
+    .board{grid-template-columns:74px repeat(4,minmax(0,1fr));gap:5px}
+    .timehead{padding:4px 0 6px;border-radius:10px}
+    .timehead strong{font-size:14px}
+    .timehead span{font-size:10px}
+    .roomintro{padding:7px 6px;gap:3px;border-radius:12px}
+    .roomintro .rname{font-size:12.5px;gap:3px;flex-direction:column;align-items:flex-start}
+    .roomintro .rname .ico{font-size:15px}
+    .roomintro .rsub{display:none}
+    .feats{gap:2px}
+    .feat{font-size:9.5px;padding:1px 4px}
+    .cell{min-height:70px;border-radius:13px;padding:3px}
+    .cell .empty{font-size:11px;border-radius:9px;border-width:1.5px}
+    .meet{padding:5px 5px;border-radius:9px;gap:1px}
+    .meet .me{font-size:14px}
+    .meet .mname{font-size:11px;white-space:normal;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+    .meet .mstate{display:none}
+    .meet.bad::after{content:"!";position:absolute;top:2px;right:4px;font-size:12px;font-weight:900;color:var(--red)}
+    .meet{position:relative}
+    .corner{font-size:11px;padding-bottom:5px}
+    .toast{font-size:13px;min-height:40px;margin-top:10px}
+    .actions{margin-top:12px}
+    .tip{font-size:12.5px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <span class="kicker">타임어택 퍼즐 · 회의실 4곳</span>
+      <h1>회의실 예약 전쟁</h1>
+      <p class="lede">까다로운 조건을 모두 맞춰 회의실 네 곳에 회의를 배치하세요.</p>
+    </div>
+    <div class="hud" aria-label="현재 진행 상황">
+      <div class="hud-item"><span class="hud-label">스테이지</span><strong id="hudStage">1 / 5</strong></div>
+      <div class="hud-item"><span class="hud-label">시간</span><strong id="hudTime">0:00</strong></div>
+      <div class="hud-item"><span class="hud-label">점수</span><strong id="hudScore">1000</strong></div>
+    </div>
+  </header>
+
+  <nav class="stagebar" id="stagebar" aria-label="스테이지 선택"></nav>
+
+  <main class="game">
+    <section class="panel tray" aria-label="오늘의 회의 카드">
+      <div class="panel-head">
+        <h2 id="stageTitle">스테이지 1</h2>
+        <p id="stageSub">월요일 오전</p>
+      </div>
+      <div id="cards" class="cards"></div>
+      <div class="actions">
+        <button id="hintBtn" class="btn btn-soft" type="button">💡 힌트 <span class="cost">−60</span></button>
+        <button id="resetBtn" class="btn btn-soft" type="button">↺ 초기화</button>
+      </div>
+      <p class="tip">카드를 누른 뒤 빈 칸을 누르면 배치! 배치된 카드를 다시 누르면 빼거나 다른 칸으로 옮길 수 있어요.</p>
+    </section>
+
+    <section class="panel boardwrap" aria-label="회의실 시간표">
+      <div class="board" id="board"></div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+    <span class="badge" id="ovBadge">스테이지 클리어</span>
+    <h2 id="ovTitle">완벽한 시간표!</h2>
+    <p class="sub" id="ovSub">모든 조건을 만족했어요.</p>
+    <div class="stars" id="ovStars" aria-label="별점">★★★</div>
+    <div class="stats">
+      <div class="stat"><span>점수</span><strong id="ovScore">940</strong></div>
+      <div class="stat"><span>걸린 시간</span><strong id="ovTime">0:12</strong></div>
+      <div class="stat"><span>힌트</span><strong id="ovHints">0</strong></div>
+    </div>
+    <div class="row">
+      <button class="btn btn-primary" id="ovNext" type="button">다음 스테이지 →</button>
+      <button class="btn btn-ghost" id="ovCopy" type="button">📋 결과 한 줄 복사</button>
+    </div>
+    <p class="oneline" id="ovLine" style="margin:14px 0 0"></p>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ───────────── 데이터 ─────────────
+  const ROOMS = [
+    { id:"A", ico:"🖥️", name:"대회의실",   sub:"8인 · 창밖 뷰",        feats:["빔","화이트보드"], off:["방음","캐주얼","임원옆"] },
+    { id:"B", ico:"🤫", name:"방음실",     sub:"4인 · 소형",           feats:["방음","소형"],      off:["빔","화이트보드","캐주얼","임원옆"] },
+    { id:"C", ico:"🛋️", name:"라운지",     sub:"6인 · 캐주얼",         feats:["캐주얼"],           off:["빔","화이트보드","방음","임원옆"] },
+    { id:"D", ico:"🚪", name:"임원 옆 방", sub:"6인 · 조용히!",        feats:["빔","화이트보드","임원옆"], off:["방음","캐주얼","소형"] }
+  ];
+  const TIMES = [
+    { h:"10:00", label:"오전" }, { h:"11:00", label:"오전" },
+    { h:"14:00", label:"오후" }, { h:"15:00", label:"오후" }
+  ];
+
+  const STAGES = [
+    {
+      id:"s1", name:"월요일 오전", tag:"첫 회의 · 워밍업",
+      sub:"세 개의 회의를 조건에 맞는 방과 시간에 놓으면 돼요.",
+      cards:[
+        { id:"m1", emoji:"🎨", title:"디자인 리뷰", who:"프로덕트 디자인 팀", reqs:[{t:"need",f:"빔"}] },
+        { id:"m2", emoji:"🤝", title:"임원 면접",   who:"HR · 최종 면접",     reqs:[{t:"need",f:"방음"}] },
+        { id:"m3", emoji:"☕", title:"신입 커피챗", who:"온보딩 · 3명",       reqs:[{t:"avoid",f:"임원옆"}] }
+      ]
+    },
+    {
+      id:"s2", name:"화요일 점심", tag:"슬슬 꼬인다",
+      sub:"오후만 가능한 회의와 캐주얼한 자리를 잘 나눠 보세요.",
+      cards:[
+        { id:"a", emoji:"📊", title:"전사 공유회", who:"경영지원 · 15명",     reqs:[{t:"need",f:"빔"}] },
+        { id:"b", emoji:"🔐", title:"보안 감사",   who:"보안팀 · 외부 감사관", reqs:[{t:"need",f:"방음"},{t:"time",in:[2,3]}] },
+        { id:"c", emoji:"☕", title:"신입 커피챗", who:"온보딩 · 3명",         reqs:[{t:"need",f:"캐주얼"},{t:"avoid",f:"임원옆"}] },
+        { id:"d", emoji:"🧩", title:"타부서 조율", who:"기획 × 개발",         reqs:[{t:"time",in:[2,3]},{t:"avoid",f:"임원옆"}] }
+      ]
+    },
+    {
+      id:"s3", name:"수요일 회의실 대란", tag:"다섯 개의 회의",
+      sub:"화이트보드가 필요한데 임원 옆은 안 되는 회의가 있어요.",
+      cards:[
+        { id:"a", emoji:"🎨", title:"디자인 리뷰", who:"프로덕트 디자인 팀", reqs:[{t:"need",f:"빔"},{t:"time",in:[2,3]}] },
+        { id:"b", emoji:"🤝", title:"임원 면접",   who:"HR · 최종 면접",     reqs:[{t:"need",f:"방음"}] },
+        { id:"c", emoji:"☕", title:"신입 커피챗", who:"온보딩 · 3명",       reqs:[{t:"need",f:"캐주얼"}] },
+        { id:"d", emoji:"💰", title:"예산 위원회", who:"재무팀 · 임원 참석",  reqs:[{t:"need",f:"화이트보드"},{t:"avoid",f:"임원옆"}] },
+        { id:"e", emoji:"🧩", title:"타부서 조율", who:"기획 × 개발",         reqs:[{t:"time",in:[2,3]},{t:"avoid",f:"임원옆"}] }
+      ]
+    },
+    {
+      id:"s4", name:"목요일 겹치는 시간표", tag:"동시 진행 금지",
+      sub:"같은 시간에 열리면 안 되는 회의 쌍이 있어요.",
+      cards:[
+        { id:"a", emoji:"🚀", title:"제품 리뷰",   who:"PM · 디자인 · 개발", reqs:[{t:"need",f:"빔"}], notSame:["d"] },
+        { id:"d", emoji:"🏢", title:"고객사 미팅", who:"영업팀 · 외부 2명",   reqs:[{t:"need",f:"화이트보드"},{t:"time",in:[0,1]}], notSame:["a"] },
+        { id:"b", emoji:"🤝", title:"임원 면접",   who:"HR · 최종 면접",     reqs:[{t:"need",f:"방음"}] },
+        { id:"c", emoji:"☕", title:"신입 커피챗", who:"온보딩 · 3명",       reqs:[{t:"need",f:"캐주얼"},{t:"avoid",f:"임원옆"}] },
+        { id:"e", emoji:"🧩", title:"타부서 조율", who:"기획 × 개발",         reqs:[{t:"time",in:[2,3]},{t:"avoid",f:"임원옆"}] },
+        { id:"f", emoji:"📊", title:"전사 공유회", who:"경영지원 · 15명",     reqs:[{t:"need",f:"빔"},{t:"need",f:"화이트보드"}] }
+      ]
+    },
+    {
+      id:"s5", name:"금요일 최종 병기", tag:"여섯 개의 회의",
+      sub:"모든 조건이 한꺼번에. 오전·오후를 먼저 나눠 보세요.",
+      cards:[
+        { id:"a", emoji:"🎨", title:"디자인 리뷰", who:"프로덕트 디자인 팀", reqs:[{t:"need",f:"빔"},{t:"time",in:[2,3]}], notSame:["d"] },
+        { id:"d", emoji:"🏢", title:"고객사 미팅", who:"영업팀 · 외부 2명",   reqs:[{t:"need",f:"화이트보드"},{t:"time",in:[0,1]}], notSame:["a"] },
+        { id:"b", emoji:"🤝", title:"임원 면접",   who:"HR · 최종 면접",     reqs:[{t:"need",f:"방음"},{t:"time",in:[0,1]}] },
+        { id:"c", emoji:"☕", title:"신입 커피챗", who:"온보딩 · 3명",       reqs:[{t:"need",f:"캐주얼"},{t:"avoid",f:"임원옆"}], notSame:["e"] },
+        { id:"e", emoji:"🧩", title:"타부서 조율", who:"기획 × 개발",         reqs:[{t:"time",in:[2,3]},{t:"avoid",f:"임원옆"}], notSame:["c"] },
+        { id:"f", emoji:"📊", title:"전사 공유회", who:"경영지원 · 15명",     reqs:[{t:"need",f:"빔"},{t:"need",f:"화이트보드"}] }
+      ]
+    }
+  ];
+
+  const REASON = {
+    "need:빔":"📽 빔이 있는 방이 필요해요",
+    "need:방음":"🔇 방음이 되는 방이 필요해요",
+    "need:화이트보드":"🖍 화이트보드가 있는 방이 필요해요",
+    "need:캐주얼":"🛋 캐주얼한 라운지가 필요해요",
+    "avoid:임원옆":"🚪 임원 옆 방은 피해야 해요",
+    "time:0-1":"☀️ 오전(10~11시)만 가능해요",
+    "time:2-3":"🕑 14시 이후만 가능해요"
+  };
+  const FEAT_ICON = { "빔":"📽", "화이트보드":"🖍", "방음":"🔇", "소형":"📐", "캐주얼":"🛋", "임원옆":"🚪" };
+
+  // ───────────── 상태 ─────────────
+  const LS_KEY = "room-war-v1";
+  let save = load();
+  let stageIdx = 0;
+  let placements = {};   // cardId -> {room, time}
+  let selected = null;   // cardId
+  let hints = 0, mistakes = 0, stageStart = Date.now(), cleared = false;
+  let lastPlacement = null; // for animation
+  let hintCell = null;
+
+  const $ = s => document.querySelector(s);
+  const board = $("#board"), cardsEl = $("#cards"), toastEl = $("#toast"), stagebar = $("#stagebar"), overlay = $("#overlay");
+
+  function load(){
+    try{
+      const raw = localStorage.getItem(LS_KEY);
+      if(raw){ const o = JSON.parse(raw); if(o && typeof o === "object") return { best:o.best||{}, last:o.last|0 }; }
+    }catch(e){}
+    return { best:{}, last:0 };
+  }
+  function persist(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(save)); }catch(e){} }
+
+  function stage(){ return STAGES[stageIdx]; }
+  function cardById(id){ return stage().cards.find(c=>c.id===id); }
+  function roomById(id){ return ROOMS.find(r=>r.id===id); }
+
+  // ───────────── 조건 판정 ─────────────
+  function checkCard(card, roomId, time, map){
+    const room = roomById(roomId);
+    const problems = [];
+    for(const q of card.reqs){
+      if(q.t==="need" && !room.feats.includes(q.f)) problems.push(REASON["need:"+q.f] || (q.f+"이(가) 필요해요"));
+      if(q.t==="avoid" && room.feats.includes(q.f)) problems.push(REASON["avoid:"+q.f] || (q.f+" 피하기"));
+      if(q.t==="time" && !q.in.includes(time)) problems.push(REASON["time:"+q.in.join("-")] || "시간 조건이 안 맞아요");
+    }
+    if(card.notSame){
+      for(const otherId of card.notSame){
+        const p = map[otherId];
+        if(p && p.time === time){
+          const other = cardById(otherId);
+          problems.push(`⏰ '${other ? other.title : otherId}'와(과) 같은 시간엔 못 해요`);
+        }
+      }
+    }
+    return problems;
+  }
+
+  function isAllValid(){
+    const map = placements;
+    return stage().cards.every(c => {
+      const p = map[c.id];
+      return p && checkCard(c, p.room, p.time, map).length === 0;
+    });
+  }
+
+  // ───────────── 점수/시간 ─────────────
+  function elapsedSec(){ return Math.floor((Date.now() - stageStart) / 1000); }
+  function liveScore(){
+    const s = 1000 - Math.min(400, elapsedSec()*2) - hints*60 - mistakes*25;
+    return Math.max(100, s);
+  }
+  function starsFor(score){ return score >= 850 ? 3 : score >= 600 ? 2 : 1; }
+  function fmtTime(sec){ const m = Math.floor(sec/60), s = sec%60; return m + ":" + String(s).padStart(2,"0"); }
+
+  // ───────────── 렌더 ─────────────
+  function renderStageBar(){
+    stagebar.innerHTML = "";
+    STAGES.forEach((st, i)=>{
+      const best = save.best[st.id];
+      const stars = best ? best.stars : 0;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "stage-pill" + (i===stageIdx ? " current" : "");
+      b.setAttribute("aria-label", `스테이지 ${i+1} ${st.name}` + (stars ? `, 최고 별점 ${stars}` : ""));
+      b.innerHTML = `<span class="num">${i+1}</span><span class="nm">${st.name}</span><span class="st ${stars?"":"none"}">${stars ? "★".repeat(stars) : "···"}</span>`;
+      b.addEventListener("click", ()=> switchStage(i));
+      stagebar.appendChild(b);
+    });
+  }
+
+  function chipHtml(card, cardId){
+    let html = "";
+    for(const q of card.reqs){
+      if(q.t==="need") html += `<span class="chip need">${FEAT_ICON[q.f]||"✓"} ${q.f} 필요</span>`;
+      if(q.t==="avoid") html += `<span class="chip avoid">🚫 ${q.f} 금지</span>`;
+      if(q.t==="time"){
+        if(q.in[0]===0 && q.in[1]===1) html += `<span class="chip time">☀️ 오전만 · 10~11시</span>`;
+        else html += `<span class="chip time">🕑 14시 이후</span>`;
+      }
+    }
+    if(card.notSame){
+      for(const o of card.notSame){
+        const other = cardById(o);
+        // 한 번만 표시 (id 비교)
+        if(cardId < o || !cardById(o)) html += `<span class="chip same">↔ ${other ? other.title : o}와 같은 시간 불가</span>`;
+      }
+    }
+    return html;
+  }
+
+  function renderCards(){
+    cardsEl.innerHTML = "";
+    stage().cards.forEach(card=>{
+      const p = placements[card.id];
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "card";
+      el.dataset.card = card.id;
+      let status = "";
+      if(p){
+        const probs = checkCard(card, p.room, p.time, placements);
+        if(probs.length){ el.classList.add("bad","placed"); status = "⚠"; }
+        else { el.classList.add("ok","placed"); status = "✓"; }
+      }
+      if(selected === card.id) el.classList.add("selected");
+      el.setAttribute("aria-pressed", selected === card.id ? "true" : "false");
+      el.setAttribute("aria-label", `${card.title}, ${card.who}` + (p ? `, ${roomById(p.room).name} ${TIMES[p.time].h}에 배치됨` : ", 미배치"));
+      el.innerHTML = `
+        <span class="emoji">${card.emoji}</span>
+        <span class="body">
+          <span class="title">${card.title}</span>
+          <span class="who">${card.who}</span>
+          <span class="chips">${chipHtml(card, card.id)}</span>
+        </span>
+        <span class="state" aria-hidden="true">${status}</span>`;
+      el.addEventListener("click", ()=> onCardClick(card.id));
+      cardsEl.appendChild(el);
+    });
+  }
+
+  function renderBoard(){
+    board.innerHTML = "";
+    const corner = document.createElement("div");
+    corner.className = "corner"; corner.textContent = "회의실 ＼ 시간";
+    board.appendChild(corner);
+    TIMES.forEach((t, ti)=>{
+      const th = document.createElement("div");
+      th.className = "timehead";
+      th.innerHTML = `<strong>${t.h}</strong><span>${t.label}</span>`;
+      board.appendChild(th);
+    });
+    ROOMS.forEach(room=>{
+      const intro = document.createElement("div");
+      intro.className = "roomintro" + (room.feats.includes("임원옆") ? " alarm" : "");
+      let feats = "";
+      ["빔","화이트보드","방음","캐주얼","임원옆"].forEach(f=>{
+        if(room.feats.includes(f)) feats += `<span class="feat ${f==="임원옆"?"warn":""}">${FEAT_ICON[f]} ${f==="임원옆"?"임원 옆 주의":f}</span>`;
+        else feats += `<span class="feat no">${f}</span>`;
+      });
+      intro.innerHTML = `<div class="rname"><span class="ico">${room.ico}</span>${room.name}</div><div class="rsub">${room.sub}</div><div class="feats">${feats}</div>`;
+      board.appendChild(intro);
+
+      TIMES.forEach((t, ti)=>{
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        cell.dataset.room = room.id; cell.dataset.time = String(ti);
+        if(hintCell && hintCell.room===room.id && hintCell.time===ti) cell.classList.add("hint");
+
+        // 이 칸에 배치된 카드 찾기
+        let occupant = null;
+        for(const cid in placements){ const p = placements[cid]; if(p.room===room.id && p.time===ti){ occupant = cid; break; } }
+
+        if(occupant){
+          const card = cardById(occupant);
+          const probs = checkCard(card, room.id, ti, placements);
+          const ok = probs.length === 0;
+          const m = document.createElement("button");
+          m.type = "button";
+          m.className = "meet " + (ok ? "ok" : "bad") + (selected===occupant ? " sel" : "");
+          if(lastPlacement && lastPlacement.card===occupant && lastPlacement.room===room.id && lastPlacement.time===ti){
+            m.classList.add(ok ? "pop" : "shake");
+          }
+          m.dataset.occupant = occupant;
+          m.setAttribute("aria-label", `${card.title}, ${room.name} ${t.h} ${ok ? "조건 충족" : "조건 충돌: " + probs[0]}`);
+          m.innerHTML = `<span class="mtop"><span class="me">${card.emoji}</span><span class="mname">${card.title}</span></span><span class="mstate">${ok ? "✓ 조건 충족" : "⚠ " + probs[0]}</span>`;
+          m.addEventListener("click", (e)=>{ e.stopPropagation(); onCellWithOccupant(room.id, ti, occupant); });
+          cell.appendChild(m);
+        } else {
+          const em = document.createElement("div");
+          em.className = "empty";
+          em.textContent = selected ? "여기에 놓기" : "＋";
+          cell.appendChild(em);
+          if(selected) cell.classList.add("tappable");
+        }
+        cell.addEventListener("click", ()=> onCellClick(room.id, ti, occupant));
+        board.appendChild(cell);
+      });
+    });
+  }
+
+  function renderHud(){
+    $("#hudStage").textContent = `${stageIdx+1} / ${STAGES.length}`;
+    $("#hudTime").textContent = fmtTime(elapsedSec());
+    $("#hudScore").textContent = String(liveScore());
+    $("#stageTitle").textContent = `스테이지 ${stageIdx+1} · ${stage().name}`;
+    $("#stageSub").textContent = stage().sub;
+  }
+
+  function renderAll(){
+    renderStageBar(); renderCards(); renderBoard(); renderHud();
+  }
+
+  function toast(msg, kind){
+    toastEl.textContent = msg || "";
+    toastEl.className = "toast" + (kind ? " " + kind : "");
+  }
+
+  // ───────────── 상호작용 ─────────────
+  function onCardClick(id){
+    if(cleared) return;
+    hintCell = null;
+    if(selected === id){
+      // 배치돼 있으면 빼기
+      if(placements[id]){ delete placements[id]; selected = null; toast(`'${cardById(id).title}'를 뺐어요.`, ""); }
+      else { selected = null; toast("", ""); }
+    } else {
+      selected = id;
+      toast(`'${cardById(id).title}' 선택됨 — 놓을 칸을 눌러 주세요.`, "");
+    }
+    lastPlacement = null;
+    renderCards(); renderBoard();
+  }
+
+  function onCellWithOccupant(roomId, time, occupant){
+    if(cleared) return;
+    hintCell = null;
+    if(selected === occupant){
+      // 같은 칸을 다시 누르면 빼기
+      delete placements[occupant]; selected = null;
+      toast(`'${cardById(occupant).title}'를 뺐어요.`, "");
+    } else if(selected){
+      // 다른 카드를 들고 이 칸을 누르면 자리 바꾸기(겹치면 먼저 빼기)
+      const moving = selected;
+      delete placements[occupant];
+      placeCard(moving, roomId, time);
+      return;
+    } else {
+      selected = occupant;
+      toast(`'${cardById(occupant).title}' 선택됨 — 옮길 칸을 누르거나 다시 눌러서 빼세요.`, "");
+    }
+    lastPlacement = null;
+    renderCards(); renderBoard();
+  }
+
+  function onCellClick(roomId, time, occupant){
+    if(cleared) return;
+    if(occupant) return; // handled by meet button
+    if(!selected){ toast("먼저 왼쪽(위)에서 회의 카드를 골라 주세요.", "warn"); return; }
+    hintCell = null;
+    placeCard(selected, roomId, time);
+  }
+
+  function placeCard(cardId, roomId, time){
+    placements[cardId] = { room: roomId, time: time };
+    lastPlacement = { card:cardId, room:roomId, time:time };
+    selected = null;
+    const card = cardById(cardId);
+    const probs = checkCard(card, roomId, time, placements);
+    if(probs.length){
+      mistakes++;
+      toast(`⚠ ${probs[0]}`, "bad");
+    } else {
+      toast(`✓ '${card.title}' → ${roomById(roomId).name} ${TIMES[time].h} 조건 충족!`, "good");
+    }
+    renderCards(); renderBoard(); renderHud();
+
+    if(isAllValid()){ clearStage(); }
+  }
+
+  function clearStage(){
+    cleared = true;
+    const score = liveScore(), sec = elapsedSec(), stars = starsFor(score);
+    const st = stage();
+    const prev = save.best[st.id];
+    if(!prev || score > prev.score){ save.best[st.id] = { score, stars, time: sec }; }
+    save.last = stageIdx;
+    persist();
+    renderStageBar();
+
+    const isFinal = stageIdx === STAGES.length - 1;
+    const allClear = STAGES.every(s => save.best[s.id]);
+    const line = `🎮 회의실 예약 전쟁 — 스테이지 ${stageIdx+1} 「${st.name}」 클리어! ${"★".repeat(stars)}${"☆".repeat(3-stars)} ${score}점 · ${fmtTime(sec)} · 힌트 ${hints}`;
+
+    $("#ovBadge").textContent = isFinal ? "🎉 전체 스테이지 완주" : `스테이지 ${stageIdx+1} 클리어`;
+    $("#ovTitle").textContent = isFinal ? "예약 전쟁의 승리자!" : (stars===3 ? "완벽한 시간표!" : "클리어!");
+    $("#ovSub").textContent = isFinal
+      ? (allClear ? "5개 스테이지의 모든 조건을 해결했어요. 오늘의 회의실 지배자 🏆" : "마지막 스테이지까지 해냈어요!")
+      : st.cards.length + "개의 회의를 모두 조건에 맞게 배치했어요.";
+    const ovStars = $("#ovStars");
+    ovStars.innerHTML = [1,2,3].map(i => `<span class="${i<=stars ? "on" : ""}">★</span>`).join("");
+    ovStars.setAttribute("aria-label", `별점 ${stars}점 (3점 만점)`);
+    $("#ovScore").textContent = String(score);
+    $("#ovTime").textContent = fmtTime(sec);
+    $("#ovHints").textContent = String(hints);
+    $("#ovLine").textContent = line;
+    const nextBtn = $("#ovNext");
+    if(isFinal){
+      nextBtn.textContent = "처음부터 다시 보기";
+      nextBtn.onclick = ()=>{ overlay.hidden = true; switchStage(0); };
+    } else {
+      nextBtn.textContent = "다음 스테이지 →";
+      nextBtn.onclick = ()=>{ overlay.hidden = true; switchStage(stageIdx+1); };
+    }
+    const copyBtn = $("#ovCopy");
+    copyBtn.textContent = "📋 결과 한 줄 복사";
+    copyBtn.onclick = ()=>{ copyText(line).then(ok=>{ copyBtn.textContent = ok ? "✓ 복사됨!" : "복사가 안 돼요 — 아래 문장을 길게 눌러 복사"; }); };
+    overlay.hidden = false;
+  }
+
+  function copyText(text){
+    return new Promise(resolve=>{
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(()=>resolve(true)).catch(()=>resolve(fallbackCopy(text)));
+      } else resolve(fallbackCopy(text));
+    });
+  }
+  function fallbackCopy(text){
+    try{
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.position="fixed"; ta.style.opacity="0";
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    }catch(e){ return false; }
+  }
+
+  function switchStage(i){
+    stageIdx = Math.max(0, Math.min(STAGES.length-1, i));
+    placements = {}; selected = null; hints = 0; mistakes = 0; cleared = false;
+    stageStart = Date.now(); lastPlacement = null; hintCell = null;
+    save.last = stageIdx; persist();
+    toast("", "");
+    renderAll();
+  }
+
+  function useHint(){
+    if(cleared) return;
+    // 가장 먼저 미배치된 카드(없으면 첫 카드)의 가능한 칸 찾기
+    const map = placements;
+    const cards = stage().cards;
+    const target = cards.find(c => !map[c.id]) || cards[0];
+    const others = Object.assign({}, map); delete others[target.id];
+    let found = null;
+    // 조건이 빡빡한 방/시간 순서로 탐색: 시간 먼저
+    for(let ti=0; ti<TIMES.length && !found; ti++){
+      for(const r of ROOMS){
+        const occupied = Object.values(others).some(p => p.room===r.id && p.time===ti);
+        if(occupied) continue;
+        if(checkCard(target, r.id, ti, others).length === 0){ found = {card:target, room:r.id, time:ti}; break; }
+      }
+    }
+    if(!found){ toast("지금 배치로는 힌트가 없어요. 배치를 조금 바꿔 보세요.", "warn"); return; }
+    hints++;
+    hintCell = { room:found.room, time:found.time };
+    selected = target.id;
+    toast(`💡 '${target.title}' → ${roomById(found.room).name} ${TIMES[found.time].h} 어때요? (−60점)`, "warn");
+    renderCards(); renderBoard(); renderHud();
+    const cell = board.querySelector(`.cell[data-room="${found.room}"][data-time="${found.time}"]`);
+    if(cell && cell.scrollIntoView) cell.scrollIntoView({ block:"nearest", behavior:"smooth" });
+  }
+
+  // ───────────── 이벤트 ─────────────
+  $("#hintBtn").addEventListener("click", useHint);
+  $("#resetBtn").addEventListener("click", ()=>{
+    if(cleared) return;
+    placements = {}; selected = null; hintCell = null; lastPlacement = null;
+    toast("시간표를 비웠어요. 다시 시작!", "");
+    renderCards(); renderBoard();
+  });
+  overlay.addEventListener("click", (e)=>{ if(e.target === overlay) overlay.hidden = true; });
+  document.addEventListener("keydown", (e)=>{
+    if(e.key === "Escape"){
+      if(!overlay.hidden) overlay.hidden = true;
+      else if(selected){ selected = null; hintCell = null; renderCards(); renderBoard(); }
+    }
+  });
+
+  setInterval(()=>{ if(!cleared) renderHud(); }, 500);
+
+  // ───────────── 시작 ─────────────
+  stageIdx = Math.max(0, Math.min(STAGES.length-1, save.last|0));
+  renderAll();
+  window.__roomWar = { STAGES, state:()=>({stageIdx, placements, selected, hints, mistakes, cleared}) };
+})();
+</script>
+</body>
+</html>
